@@ -39,13 +39,12 @@ export default async function statusConnection(
         if (req.body.isGroup || req.body.isNewsletter) {
           localArr[index] = contact;
         } else if (numbers.indexOf(contact) < 0) {
-          console.log(contact);
           const profile: any = await req.client
             .checkNumberStatus(contact)
-            .catch((error) => console.log(error));
+            .catch((error) => req.logger.warn(error));
           if (!profile?.numberExists) {
             const num = (contact as any).split('@')[0];
-            res.status(400).json({
+            return res.status(400).json({
               response: null,
               status: 'Connected',
               message: `O número ${num} não existe.`,
@@ -61,19 +60,21 @@ export default async function statusConnection(
       }
       req.body.phone = localArr;
     } else {
-      res.status(404).json({
+      return res.status(404).json({
         response: null,
         status: 'Disconnected',
         message: 'A sessão do WhatsApp não está ativa.',
       });
     }
-    next();
   } catch (error) {
     req.logger.error(error);
-    res.status(404).json({
+    if (res.headersSent) return;
+    return res.status(404).json({
       response: null,
       status: 'Disconnected',
       message: 'A sessão do WhatsApp não está ativa.',
     });
   }
+  // Fora do try: erros do controller não devem virar "sessão não está ativa".
+  next();
 }

@@ -18,7 +18,8 @@ import { Request, Response } from 'express';
 import fs from 'fs';
 
 import { logger } from '..';
-import config from '../config';
+import { isValidSecretKey } from '../middleware/secretKey';
+import { getSessionDataPaths } from '../util/functions';
 import { backupSessions, restoreSessions } from '../util/manageSession';
 import { clientsArray } from '../util/sessionUtil';
 
@@ -44,10 +45,10 @@ export async function backupAllSessions(req: Request, res: Response) {
      */
   const { secretkey } = req.params;
 
-  if (secretkey !== config.secretKey) {
-    res.status(400).json({
-      response: 'error',
-      message: 'The token is incorrect',
+  if (!isValidSecretKey(secretkey, req.serverOptions.secretKey)) {
+    return res.status(401).json({
+      response: false,
+      message: 'A chave secreta está incorreta.',
     });
   }
 
@@ -91,10 +92,10 @@ export async function restoreAllSessions(req: Request, res: Response) {
   */
   const { secretkey } = req.params;
 
-  if (secretkey !== config.secretKey) {
-    res.status(400).json({
-      response: 'error',
-      message: 'The token is incorrect',
+  if (!isValidSecretKey(secretkey, req.serverOptions.secretKey)) {
+    return res.status(401).json({
+      response: false,
+      message: 'A chave secreta está incorreta.',
     });
   }
 
@@ -150,20 +151,27 @@ export async function clearSessionData(req: Request, res: Response) {
   try {
     const { secretkey, session } = req.params;
 
-    if (secretkey !== config.secretKey) {
-      res.status(400).json({
-        response: 'error',
-        message: 'The token is incorrect',
+    if (!isValidSecretKey(secretkey, req.serverOptions.secretKey)) {
+      return res.status(401).json({
+        response: false,
+        message: 'A chave secreta está incorreta.',
       });
     }
+
+    const { userDataDir, tokenFile: pathToken } = getSessionDataPaths(session);
+    if (!userDataDir || !pathToken) {
+      return res.status(400).json({
+        status: false,
+        message: 'Nome de sessão inválido.',
+      });
+    }
+
     if (req?.client?.page) {
       delete clientsArray[req.params.session];
       await req.client.logout();
     }
-    const path = config.customUserDataDir + session;
-    const pathToken = __dirname + `../../../tokens/${session}.data.json`;
-    if (fs.existsSync(path)) {
-      await fs.promises.rm(path, {
+    if (fs.existsSync(userDataDir)) {
+      await fs.promises.rm(userDataDir, {
         recursive: true,
       });
     }

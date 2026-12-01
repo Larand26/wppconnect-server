@@ -339,6 +339,26 @@ export function createFolders() {
   }
 }
 
+/**
+ * Resolve `name` dentro de `baseDir`, retornando null se o caminho resultante
+ * escapar da pasta base (ex.: session = "../../src").
+ */
+export function resolveInside(baseDir: string, name: string): string | null {
+  const base = path.resolve(baseDir);
+  const target = path.resolve(base, name);
+  return target.startsWith(base + path.sep) ? target : null;
+}
+
+export function getSessionDataPaths(session: string) {
+  return {
+    userDataDir: resolveInside(config.customUserDataDir, session),
+    tokenFile: resolveInside(
+      path.resolve(process.cwd(), 'tokens'),
+      `${session}.data.json`
+    ),
+  };
+}
+
 export function strToBool(s: string) {
   return /^(true|1)$/i.test(s);
 }

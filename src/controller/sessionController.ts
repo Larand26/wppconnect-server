@@ -21,9 +21,13 @@ import QRCode from 'qrcode';
 import { Logger } from 'winston';
 
 import { version } from '../../package.json';
-import config from '../config';
+import { isValidSecretKey } from '../middleware/secretKey';
 import CreateSessionUtil from '../util/createSessionUtil';
-import { callWebHook, contactToArray } from '../util/functions';
+import {
+  callWebHook,
+  contactToArray,
+  getSessionDataPaths,
+} from '../util/functions';
 import getAllTokens from '../util/getAllTokens';
 import { clientsArray, deleteSessionOnArray } from '../util/sessionUtil';
 
@@ -117,24 +121,15 @@ export async function startAllSessions(
      }
    */
   const { secretkey } = req.params;
-  const { authorization: token } = req.headers;
 
-  let tokenDecrypt = '';
-
-  if (secretkey === undefined) {
-    tokenDecrypt = (token as any).split(' ')[0];
-  } else {
-    tokenDecrypt = secretkey;
+  if (!isValidSecretKey(secretkey, req.serverOptions.secretKey)) {
+    return res.status(401).json({
+      response: false,
+      message: 'A chave secreta está incorreta.',
+    });
   }
 
   const allSessions = await getAllTokens(req);
-
-  if (tokenDecrypt !== req.serverOptions.secretKey) {
-    res.status(400).json({
-      response: 'error',
-      message: 'The token is incorrect',
-    });
-  }
 
   allSessions.map(async (session: string) => {
     const util = new CreateSessionUtil();
@@ -164,28 +159,13 @@ export async function showAllSessions(
      }
    */
   const { secretkey } = req.params;
-  const { authorization: token } = req.headers;
 
-  let tokenDecrypt: any = '';
-
-  if (secretkey === undefined) {
-    tokenDecrypt = token?.split(' ')[0];
-  } else {
-    tokenDecrypt = secretkey;
-  }
-
-  const arr: any = [];
-
-  if (tokenDecrypt !== req.serverOptions.secretKey) {
-    res.status(400).json({
+  if (!isValidSecretKey(secretkey, req.serverOptions.secretKey)) {
+    return res.status(401).json({
       response: false,
-      message: 'The token is incorrect',
+      message: 'A chave secreta está incorreta.',
     });
   }
-
-  Object.keys(clientsArray).forEach((item) => {
-    arr.push({ session: item });
-  });
 
   res.status(200).json({ response: await getAllTokens(req) });
 }
@@ -299,10 +279,10 @@ export async function logOutSession(req: Request, res: Response): Promise<any> {
     deleteSessionOnArray(req.session);
 
     setTimeout(async () => {
-      const pathUserData = config.customUserDataDir + req.session;
-      const pathTokens = __dirname + `../../../tokens/${req.session}.data.json`;
+      const { userDataDir: pathUserData, tokenFile: pathTokens } =
+        getSessionDataPaths(session);
 
-      if (fs.existsSync(pathUserData)) {
+      if (pathUserData && fs.existsSync(pathUserData)) {
         await fs.promises.rm(pathUserData, {
           recursive: true,
           maxRetries: 5,
@@ -310,7 +290,7 @@ export async function logOutSession(req: Request, res: Response): Promise<any> {
           retryDelay: 1000,
         });
       }
-      if (fs.existsSync(pathTokens)) {
+      if (pathTokens && fs.existsSync(pathTokens)) {
         await fs.promises.rm(pathTokens, {
           recursive: true,
           maxRetries: 5,

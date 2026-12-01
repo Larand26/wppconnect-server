@@ -4,8 +4,18 @@ import { ServerOptions } from './types/ServerOptions';
 
 dotenv.config();
 
+function requireSecretKey(): string {
+  const key = process.env.SECRET_KEY;
+  if (!key || key === 'THISISMYSECURETOKEN') {
+    throw new Error(
+      'SECRET_KEY não definida (ou usando o valor padrão público). Configure SECRET_KEY no .env.'
+    );
+  }
+  return key;
+}
+
 export default {
-  secretKey: process.env.SECRET_KEY || 'THISISMYSECURETOKEN',
+  secretKey: requireSecretKey(),
   host: process.env.HOST || 'http://localhost',
   port: process.env.PORT || '21465',
   deviceName: 'WppConnect',

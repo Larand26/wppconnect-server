@@ -34,6 +34,7 @@ import * as StatusController from '../controller/statusController';
 import verifyToken from '../middleware/auth';
 import * as HealthCheck from '../middleware/healthCheck';
 import * as prometheusRegister from '../middleware/instrumentation';
+import verifySecretKey from '../middleware/secretKey';
 import statusConnection from '../middleware/statusConnection';
 import swaggerDocument from '../swagger.json';
 
@@ -41,14 +42,23 @@ const upload = multer(uploadConfig as any) as any;
 const routes: Router = Router();
 
 // Generate Token
-routes.post('/api/:session/:secretkey/generate-token', encryptSession);
+routes.post(
+  '/api/:session/:secretkey/generate-token',
+  verifySecretKey,
+  encryptSession
+);
 
 // All Sessions
 routes.get(
   '/api/:secretkey/show-all-sessions',
+  verifySecretKey,
   SessionController.showAllSessions
 );
-routes.post('/api/:secretkey/start-all', SessionController.startAllSessions);
+routes.post(
+  '/api/:secretkey/start-all',
+  verifySecretKey,
+  SessionController.startAllSessions
+);
 
 // Sessions
 routes.get(
@@ -84,6 +94,7 @@ routes.post(
 );
 routes.post(
   '/api/:session/:secretkey/clear-session-data',
+  verifySecretKey,
   MiscController.clearSessionData
 );
 routes.post(
@@ -870,9 +881,14 @@ routes.get(
   statusConnection,
   OrderController.getOrderbyMsg
 );
-routes.get('/api/:secretkey/backup-sessions', MiscController.backupAllSessions);
+routes.get(
+  '/api/:secretkey/backup-sessions',
+  verifySecretKey,
+  MiscController.backupAllSessions
+);
 routes.post(
   '/api/:secretkey/restore-sessions',
+  verifySecretKey,
   upload.single('file'),
   MiscController.restoreAllSessions
 );
